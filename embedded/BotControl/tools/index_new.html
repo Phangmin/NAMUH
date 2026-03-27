@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="ko">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>Robot MQTT Frontend</title>
+		<link rel="stylesheet" href="styles.css" />
+		<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+		<script src="config.js"></script>
+	</head>
+	<body>
+		<div class="container">
+			<div class="header">
+				<h1>Robot MQTT Frontend <small style="font-size: 12px; color: var(--muted)">(Separated Topics)</small></h1>
+				<span id="status" class="status-pill disconnected">disconnected</span>
+			</div>
+
+			<div id="mainSplit">
+				<div id="controlCol">
+					<!-- MQTT Configuration -->
+					<div class="card" style="margin-bottom: 12px">
+						<details>
+							<summary class="section-title">⚙️ MQTT Configuration</summary>
+							<div class="config" style="margin-top: 12px">
+								<div class="label">Broker WS URL</div>
+								<input type="text" id="brokerUrl" value="wss://buriburi.monster:9001" />
+								<div class="label">Base Topic</div>
+								<input type="text" id="baseTopic" value="buriburi" />
+								<div class="label">Client ID</div>
+								<input type="text" id="clientId" value="backend-web" />
+								<div class="label">Username</div>
+								<input type="text" id="brokerUser" value="" placeholder="optional" />
+								<div class="label">Password</div>
+								<input type="password" id="brokerPass" value="" placeholder="optional" />
+							</div>
+						</details>
+					</div>
+
+					<!-- Connection Controls -->
+					<div class="row" style="margin-bottom: 16px">
+						<button id="btnConnect" class="btn btn-primary">Connect</button>
+						<button id="btnDisconnect" class="btn">Disconnect</button>
+						<span class="pill" id="role">backend</span>
+						<span class="pill" title="topics">cmd(all)/cmd(robot)/joint/event</span>
+					</div>
+
+					<!-- Tab Navigation -->
+					<div class="tab-container">
+						<div class="tab-nav">
+							<button class="tab-btn active" data-tab="gestures">🤖 Gestures</button>
+							<button class="tab-btn" data-tab="head-waist">🎯 Head/Waist</button>
+							<button class="tab-btn" data-tab="manual">🎮 Manual</button>
+							<button class="tab-btn" data-tab="advanced">⚡ Advanced</button>
+							<button class="tab-btn" data-tab="scenario">🎬 Scenario</button>
+						</div>
+						<!-- Gestures Tab -->
+						<div class="tab-content active" data-tab="gestures">
+							<div class="card">
+								<div class="gesture-grid">
+									<div class="gesture-section">
+										<h4>기본 동작</h4>
+										<button id="cmdInit" class="btn">Init Pose</button>
+										<button id="cmdStartTrack" class="btn">Start Tracking</button>
+										<button id="cmdStopTrack" class="btn">Stop Tracking</button>
+									</div>
+									<div class="gesture-section">
+										<h4>인사 & 감정</h4>
+										<button id="cmdHello" class="btn">안녕?</button>
+										<button id="cmdHelloMini" class="btn">작은 안녕</button>
+										<button id="cmdHandShake" class="btn">악수</button>
+										<button id="cmdSalute" class="btn">경례</button>
+										<button id="cmdHeart" class="btn">하트</button>
+										<button id="cmdHug" class="btn">포옹</button>
+									</div>
+									<div class="gesture-section">
+										<h4>가위바위보</h4>
+										<button id="cmdScissors" class="btn">가위</button>
+										<button id="cmdRock" class="btn">바위</button>
+										<button id="cmdPaper" class="btn">보</button>
+										<button id="cmdRSP" class="btn" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white">가위바위보 연속</button>
+									</div>
+									<div class="gesture-section">
+										<h4>일상 표현</h4>
+										<button id="cmdGoodMorning" class="btn">굿모닝</button>
+										<button id="cmdGoodNight" class="btn">굿나잇</button>
+										<button id="cmdHungry" class="btn">배고파</button>
+										<button id="cmdAteAll" class="btn">다먹었어!</button>
+										<button id="cmdRoar" class="btn">어흥</button>
+									</div>
+									<div class="gesture-section">
+										<h4>특수 동작</h4>
+										<button id="cmdRobotLike" class="btn">로봇같은 움직임</button>
+										<button id="cmdCheerUp" class="btn">아자아자</button>
+										<button id="cmdDance" class="btn">팔 댄스</button>
+										<button id="cmdStartFollow" class="btn">Follow 시작</button>
+										<button id="cmdEndFollow" class="btn">Follow 종료</button>
+									</div>
+								</div>
+							</div>
+
+							<!-- Natural Sway -->
+							<div class="card" style="margin-top: 12px">
+								<div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap">
+									<strong class="card-title">자연스러운 움직임</strong>
+									<button id="btnStartNaturalSway" class="btn btn-primary">Start</button>
+									<button id="btnStopNaturalSway" class="btn">Stop</button>
+									<span id="naturalSwayStatus" class="pill" style="background: #f3f4f6; color: #6b7280; border: 1px solid #d1d5db">OFF</span>
+								</div>
+							</div>
+						</div>
+
+						<!-- Head/Waist Tab -->
+						<div class="tab-content" data-tab="head-waist">
+							<div class="card">
+								<strong class="card-title">🎯 Quick Commands</strong>
+								<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px">
+									<button id="cmdLookingCenter" class="btn">Looking Center</button>
+									<button id="cmdLookingCenterEnd" class="btn">Looking Center End</button>
+									<button id="cmdCallTori" class="btn">Call Tori</button>
+								</div>
+							</div>
+
+							<!-- Idle Movement -->
+							<div class="card" style="margin-top: 12px">
+								<div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap">
+									<strong class="card-title">🔄 Idle Auto Movement</strong>
+									<button id="btnIdleOn" class="btn btn-primary">ON</button>
+									<button id="btnIdleOff" class="btn">OFF</button>
+									<button id="btnForceIdle" class="btn" style="background: #f59e0b; border-color: #f59e0b; color: white">Force Idle</button>
+									<span id="idleStatus" class="pill" style="background: #d1fae5; color: #059669; border: 1px solid #a7f3d0">ON</span>
+								</div>
+							</div>
+
+							<div class="card" style="margin-top: 12px">
+								<strong class="card-title">👁️ Head Position Matrix (7x7)</strong>
+								<div style="display: flex; gap: 8px; align-items: center; margin-top: 12px">
+									<label class="label">Time (ms):</label>
+									<input type="number" id="headMatrixTime" min="0" max="5000" value="1000" style="width: 100px" />
+								</div>
+								<div id="headMatrix" style="display: grid; grid-template-columns: repeat(7, 40px); grid-template-rows: repeat(7, 40px); gap: 4px; margin-top: 12px; justify-content: start"></div>
+								<div style="margin-top: 8px; font-size: 12px; color: #666">
+									<span>좌우: 10° ~ 170° | 상하: 45° ~ 110°</span>
+								</div>
+							</div>
+
+							<div class="card" style="margin-top: 12px">
+								<strong class="card-title">🔄 Waist Position (7 steps)</strong>
+								<div style="display: flex; gap: 8px; align-items: center; margin-top: 12px">
+									<label class="label">Time (ms):</label>
+									<input type="number" id="waistMatrixTime" min="0" max="5000" value="1000" style="width: 100px" />
+								</div>
+								<div id="waistMatrix" style="display: grid; grid-template-columns: repeat(7, 50px); gap: 4px; margin-top: 12px; justify-content: start"></div>
+								<div style="margin-top: 8px; font-size: 12px; color: #666">
+									<span>허리 회전: 30° ~ 150°</span>
+								</div>
+							</div>
+						</div>
+
+						<!-- Manual Control Tab -->
+						<div class="tab-content" data-tab="manual">
+							<div class="robot-panels">
+								<div id="panelLeft" class="card robot-card">
+									<h3>Left Robot <span class="pill">robot_left</span></h3>
+									<h4>Live Joint Angles</h4>
+									<div class="row">
+										<span>S1: <strong id="l_a1">-</strong></span>
+										<span style="margin-left: 10px">S2: <strong id="l_a2">-</strong></span>
+										<span style="margin-left: 10px">S3: <strong id="l_a3">-</strong></span>
+										<span style="margin-left: 10px">S4: <strong id="l_a4">-</strong></span>
+										<span style="margin-left: 10px">S5: <strong id="l_a5">-</strong></span>
+										<span style="margin-left: 10px">S6: <strong id="l_a6">-</strong></span>
+									</div>
+									<h4 style="margin-top: 12px">Sliders (live)</h4>
+									<div class="slider-grid">
+										<div class="slider">
+											<div>S1</div>
+											<input type="range" id="l_s1" min="0" max="180" step="1" />
+											<div><span id="l_sv1">-</span>°</div>
+										</div>
+										<div class="slider">
+											<div>S2</div>
+											<input type="range" id="l_s2" min="0" max="180" step="1" />
+											<div><span id="l_sv2">-</span>°</div>
+										</div>
+										<div class="slider">
+											<div>S3</div>
+											<input type="range" id="l_s3" min="0" max="180" step="1" />
+											<div><span id="l_sv3">-</span>°</div>
+										</div>
+										<div class="slider">
+											<div>S4</div>
+											<input type="range" id="l_s4" min="0" max="180" step="1" />
+											<div><span id="l_sv4">-</span>°</div>
+										</div>
+										<div class="slider">
+											<div>S5</div>
+											<input type="range" id="l_s5" min="0" max="180" step="1" />
+											<div><span id="l_sv5">-</span>°</div>
+										</div>
+										<div class="slider">
+											<div>S6</div>
+											<input type="range" id="l_s6" min="0" max="180" step="1" />
+											<div><span id="l_sv6">-</span>°</div>
+										</div>
+									</div>
+									<div class="row" style="margin-top: 8px">
+										<label class="label" for="l_set_joint_ms">set_joint time_ms</label>
+										<input type="number" id="l_set_joint_ms" min="0" max="5000" value="1000" style="width: 100px; margin-left: 8px" />
+									</div>
+									<h4>Manual Control</h4>
+									<div class="row">
+										<div><button onclick="nudgeLeft(1,-5)">S1 -5</button><input type="number" id="l_i1" min="0" max="180" value="90" /><button onclick="nudgeLeft(1,5)">S1 +5</button></div>
+										<div><button onclick="nudgeLeft(2,-5)">S2 -5</button><input type="number" id="l_i2" min="0" max="180" value="150" /><button onclick="nudgeLeft(2,5)">S2 +5</button></div>
+										<div><button onclick="nudgeLeft(3,-5)">S3 -5</button><input type="number" id="l_i3" min="0" max="180" value="20" /><button onclick="nudgeLeft(3,5)">S3 +5</button></div>
+										<div><button onclick="nudgeLeft(4,-5)">S4 -5</button><input type="number" id="l_i4" min="0" max="180" value="20" /><button onclick="nudgeLeft(4,5)">S4 +5</button></div>
+										<div><button onclick="nudgeLeft(5,-5)">S5 -5</button><input type="number" id="l_i5" min="0" max="180" value="90" /><button onclick="nudgeLeft(5,5)">S5 +5</button></div>
+										<div><button onclick="nudgeLeft(6,-5)">S6 -5</button><input type="number" id="l_i6" min="0" max="180" value="30" /><button onclick="nudgeLeft(6,5)">S6 +5</button></div>
+										<div style="margin-top: 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+											<button onclick="applyAnglesLeft()">Apply All</button>
+											<label class="label" for="l_set_joints_ms">time_ms</label>
+											<input type="number" id="l_set_joints_ms" min="0" max="10000" value="1000" style="width: 100px" />
+										</div>
+									</div>
+								</div>
+
+								<div id="panelRight" class="card robot-card">
+									<h3>Right Robot <span class="pill">robot_right</span></h3>
+									<h4>Live Joint Angles</h4>
+									<div class="row">
+										<span>S1: <strong id="r_a1">-</strong></span>
+										<span style="margin-left: 10px">S2: <strong id="r_a2">-</strong></span>
+										<span style="margin-left: 10px">S3: <strong id="r_a3">-</strong></span>
+										<span style="margin-left: 10px">S4: <strong id="r_a4">-</strong></span>
+										<span style="margin-left: 10px">S5: <strong id="r_a5">-</strong></span>
+										<span style="margin-left: 10px">S6: <strong id="r_a6">-</strong></span>
+									</div>
+									<h4 style="margin-top: 12px">Sliders (live)</h4>
+									<div class="slider-grid">
+										<div class="slider">
+											<div>S1</div>
+											<input type="range" id="r_s1" min="0" max="180" step="1" />
+											<div><span id="r_sv1">-</span>°</div>
+										</div>
+										<div class="slider">
+											<div>S2</div>
+											<input type="range" id="r_s2" min="0" max="180" step="1" />
+											<div><span id="r_sv2">-</span>°</div>
+										</div>
+										<div class="slider">
+											<div>S3</div>
+											<input type="range" id="r_s3" min="0" max="180" step="1" />
+											<div><span id="r_sv3">-</span>°</div>
+										</div>
+										<div class="slider">
+											<div>S4</div>
+											<input type="range" id="r_s4" min="0" max="180" step="1" />
+											<div><span id="r_sv4">-</span>°</div>
+										</div>
+										<div class="slider">
+											<div>S5</div>
+											<input type="range" id="r_s5" min="0" max="180" step="1" />
+											<div><span id="r_sv5">-</span>°</div>
+										</div>
+										<div class="slider">
+											<div>S6</div>
+											<input type="range" id="r_s6" min="0" max="180" step="1" />
+											<div><span id="r_sv6">-</span>°</div>
+										</div>
+									</div>
+									<div class="row" style="margin-top: 8px">
+										<label class="label" for="r_set_joint_ms">set_joint time_ms</label>
+										<input type="number" id="r_set_joint_ms" min="0" max="5000" value="1000" style="width: 100px; margin-left: 8px" />
+									</div>
+									<h4>Manual Control</h4>
+									<div class="row">
+										<div><button onclick="nudgeRight(1,-5)">S1 -5</button><input type="number" id="r_i1" min="0" max="180" value="90" /><button onclick="nudgeRight(1,5)">S1 +5</button></div>
+										<div><button onclick="nudgeRight(2,-5)">S2 -5</button><input type="number" id="r_i2" min="0" max="180" value="150" /><button onclick="nudgeRight(2,5)">S2 +5</button></div>
+										<div><button onclick="nudgeRight(3,-5)">S3 -5</button><input type="number" id="r_i3" min="0" max="180" value="20" /><button onclick="nudgeRight(3,5)">S3 +5</button></div>
+										<div><button onclick="nudgeRight(4,-5)">S4 -5</button><input type="number" id="r_i4" min="0" max="180" value="20" /><button onclick="nudgeRight(4,5)">S4 +5</button></div>
+										<div><button onclick="nudgeRight(5,-5)">S5 -5</button><input type="number" id="r_i5" min="0" max="180" value="90" /><button onclick="nudgeRight(5,5)">S5 +5</button></div>
+										<div><button onclick="nudgeRight(6,-5)">S6 -5</button><input type="number" id="r_i6" min="0" max="180" value="30" /><button onclick="nudgeRight(6,5)">S6 +5</button></div>
+										<div style="margin-top: 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+											<button onclick="applyAnglesRight()">Apply All</button>
+											<label class="label" for="r_set_joints_ms">time_ms</label>
+											<input type="number" id="r_set_joints_ms" min="0" max="10000" value="1000" style="width: 100px" />
+										</div>
+									</div>
+								</div>
+							</div>
+						</div>
+
+						<!-- Advanced Tab -->
+						<div class="tab-content" data-tab="advanced">
+							<!-- Torque Control -->
+							<div class="card">
+								<strong class="card-title">Torque Control</strong>
+								<div style="display: flex; flex-direction: column; gap: 10px; margin-top: 12px">
+									<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
+										<span class="pill">Left (robot_left)</span>
+										<button id="torqueLeftOn" class="btn btn-primary">Torque ON</button>
+										<button id="torqueLeftOff" class="btn btn-danger">Torque OFF</button>
+									</div>
+									<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
+										<span class="pill">Right (robot_right)</span>
+										<button id="torqueRightOn" class="btn btn-primary">Torque ON</button>
+										<button id="torqueRightOff" class="btn btn-danger">Torque OFF</button>
+									</div>
+								</div>
+							</div>
+
+							<!-- Send Text -->
+							<div class="card" style="margin-top: 12px">
+								<strong class="card-title">Send Text</strong>
+								<div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 12px">
+									<button id="sendGoodMorning" class="btn btn-primary">굿모닝</button>
+									<button id="sendDoExercise" class="btn btn-primary">체조하자</button>
+									<button id="sendMakeHug" class="btn btn-primary">안아줘</button>
+								</div>
+							</div>
+
+							<!-- Custom Command -->
+							<div class="card" style="margin-top: 12px">
+								<strong class="card-title">Custom Command</strong>
+								<div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 12px">
+									<input type="text" id="customCommandInput" placeholder="Enter command (e.g., custom_action)" style="flex: 1; min-width: 200px" />
+									<button id="btnSendCustomCommand" class="btn btn-primary">Send</button>
+								</div>
+							</div>
+
+							<!-- Custom MQTT Message -->
+							<div class="card" style="margin-top: 12px">
+								<strong class="card-title">Custom MQTT Message</strong>
+								<div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 12px">
+									<span class="label">Topic:</span>
+									<label style="display: flex; align-items: center; gap: 4px"><input type="radio" name="customTopic" value="cmdAll" checked /><span>All</span></label>
+									<label style="display: flex; align-items: center; gap: 4px"><input type="radio" name="customTopic" value="cmdLeft" /><span>Left</span></label>
+									<label style="display: flex; align-items: center; gap: 4px"><input type="radio" name="customTopic" value="cmdRight" /><span>Right</span></label>
+									<label style="display: flex; align-items: center; gap: 4px"><input type="radio" name="customTopic" value="cmdBackbone" /><span>Backbone</span></label>
+									<label style="display: flex; align-items: center; gap: 4px"><input type="radio" name="customTopic" value="joint" /><span>Joint</span></label>
+									<label style="display: flex; align-items: center; gap: 4px"><input type="radio" name="customTopic" value="event" /><span>Event</span></label>
+								</div>
+								<div style="margin-top: 12px">
+									<label class="label">JSON Payload:</label>
+									<textarea
+										id="customMqttJson"
+										rows="6"
+										style="
+											width: 100%;
+											margin-top: 8px;
+											padding: 8px 10px;
+											border-radius: 8px;
+											border: 1px solid var(--border);
+											background: #fff;
+											font-family: ui-monospace, monospace;
+											font-size: 13px;
+											resize: vertical;
+										"
+										placeholder='{"type": "command", "command": "your_action", "who": "backend"}'
+									></textarea>
+								</div>
+								<div style="margin-top: 12px">
+									<button id="btnSendCustomMqtt" class="btn btn-primary">Send Custom MQTT</button>
+								</div>
+							</div>
+						</div>
+					</div>
+
+					<!-- Scenario Tab -->
+					<div class="tab-content" data-tab="scenario">
+						<div class="card">
+							<strong class="card-title">🎬 나무 시연 시나리오 (이혜원 개발자)</strong>
+						</div>
+
+						<!-- 시연 시나리오 -->
+						<div class="card" style="margin-top: 12px">
+							<strong class="card-title">📋 나무 서비스 발표 시나리오</strong>
+							<div style="background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; margin-top: 12px; line-height: 2; font-size: 15px">
+								<p style="margin: 0; font-weight: 600; color: #1f2937">안녕하십니까, 나무 서비스 개발자 이혜원입니다.</p>
+								<p style="margin: 8px 0">지금 이 자리에서, 저희의 휴머노이드인 나무를 여러분들께 소개드리도록 하겠습니다.</p>
+
+								<p style="margin: 16px 0 8px 0; display: inline; font-weight: 500">나무야, 준비됐어? 우리 인사해볼까?</p>
+								<button class="btn btn-primary" style="margin: 0 0 0 8px; display: inline-block; vertical-align: middle" onclick="sendCommand('salute')">🫡 경례</button>
+
+								<p style="margin: 24px 0 8px 0">저희의 노력의 산물인 나무를 이 자리에서 발표드리려고 하니, 정말 긴장되고, 걱정이됩니다.</p>
+								<button class="btn btn-primary" style="margin: 0 0 0 0; display: block" onclick="sendCommand('cheer_up')">💪 아자아자 (응원)</button>
+
+								<p style="margin: 24px 0 8px 0; display: inline">아, 나무가 저를 응원해주니 힘을 내서 마저 시연을 진행해보도록 하겠습니다. 나무야, 다시해볼까?</p>
+								<button class="btn btn-danger" style="margin: 0 0 0 8px; display: inline-block; vertical-align: middle" disabled>🤸 (음성입력)체조 시작</button>
+
+								<p style="margin: 24px 0 0 0">저희 나무의 체조 기능을 잘 보셨나요? 나무는 이렇게 아픈 소아암 환아들을 위해, 체조 기능을 제공합니다.</p>
+
+								<p style="margin: 24px 0 8px 0; display: inline; font-weight: 500">나무야, 오늘 시연은 이렇게 마무리하려고 해. 정말 고생 많았어.</p>
+								<button class="btn btn-primary" style="margin: 0 0 0 8px; display: inline-block; vertical-align: middle" onclick="sendCommand('make_hug')">🤗 허그</button>
+
+								<p style="margin: 24px 0 8px 0; font-weight: 600; color: #1f2937">이상으로 시연을 마무리하겠습니다. 감사합니다.</p>
+								<div style="margin-top: 8px">
+									<button class="btn btn-primary" style="margin: 0 8px 8px 0; display: inline-block" onclick="sendCommand('hello_mini')">👋 작은 인사</button>
+									<button class="btn btn-primary" style="margin: 0 0 8px 0; display: inline-block" onclick="sendCommandToBackbone(1, 90); sendCommandToBackbone(2, 75); sendCommandToBackbone(3, 90);">
+										📍 머리/허리 정면
+									</button>
+								</div>
+							</div>
+						</div>
+					</div>
+					<!-- End Tab Container -->
+				</div>
+
+				<!-- Logs Column -->
+				<div id="logCol">
+					<div id="logRow" class="row" style="margin-top: 16px">
+						<div id="logSendWrap" class="card">
+							<div class="logHeader">
+								<span>Send Backend</span>
+								<button class="btn btn-ghost" id="btnClearSend">Clear</button>
+							</div>
+							<div id="logSend" class="logBox"></div>
+						</div>
+						<div id="logStatusWrap" class="card">
+							<div class="logHeader">
+								<span>Status</span>
+								<button class="btn btn-ghost" id="btnClearStatus">Clear</button>
+							</div>
+							<div id="logStatus" class="logBox"></div>
+						</div>
+						<div id="logFrontendWrap" class="card">
+							<div class="logHeader">
+								<span>Recv FrontEnd (joint)</span>
+								<button class="btn btn-ghost" id="btnClearFrontend">Clear</button>
+							</div>
+							<div id="logFrontend" class="logBox"></div>
+						</div>
+						<div id="logSpringBootWrap" class="card">
+							<div class="logHeader">
+								<span>Recv SpringBoot (event)</span>
+								<button class="btn btn-ghost" id="btnClearSpringBoot">Clear</button>
+							</div>
+							<div id="logSpringBoot" class="logBox"></div>
+						</div>
+						<div id="logLRWrap">
+							<div class="card">
+								<div class="logHeader">
+									<span>Left (robot_left)</span>
+									<button class="btn btn-ghost" id="btnClearLeft">Clear</button>
+								</div>
+								<div id="logLeft" class="logBox"></div>
+							</div>
+							<div class="card">
+								<div class="logHeader">
+									<span>Right (robot_right)</span>
+									<button class="btn btn-ghost" id="btnClearRight">Clear</button>
+								</div>
+								<div id="logRight" class="logBox"></div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<footer class="row" style="color: var(--muted); font-size: 12px; text-align: center; padding: 16px 0 24px">
+				MQTT over WebSocket • Topics: {base}/robot/all/command, {base}/robot/{robotId}/command, {base}/robot/joint, {base}/robot/event
+			</footer>
+		</div>
+
+		<script src="app.js"></script>
+	</body>
+</html>
